@@ -262,10 +262,11 @@
     leave();
     const S = {
       quiz, pin: "", peer: null, players: new Map(), // pid -> {pid,name,score,conn,online,ans,gain,streak}
-      phase: "connecting", qi: -1, qStart: 0, tick: null, ended: false
+      phase: "connecting", qi: -1, qStart: 0, tick: null, adv: null, ended: false,
+      auto: (() => { try { return localStorage.getItem("bubiz.auto") !== "0"; } catch { return true; } })()
     };
     let alive = true;
-    cleanup = () => { alive = false; clearInterval(S.tick); S.players.forEach((p) => p.conn?.close()); S.peer?.destroy(); };
+    cleanup = () => { alive = false; clearInterval(S.tick); clearTimeout(S.adv); S.stopLbl?.(); S.players.forEach((p) => p.conn?.close()); S.peer?.destroy(); };
 
     app.innerHTML = `<section class="screen center hero"><div class="spinner"></div><p>Creo la stanza…</p></section>`;
 
@@ -391,6 +392,7 @@
       render();
     }
     function next() {
+      clearTimeout(S.adv); S.stopLbl?.();
       if (S.phase === "lobby") { if (!S.players.size) return toast("Aspetta almeno un giocatore"); startQuestion(0); }
       else if (S.phase === "question") reveal();
       else if (S.phase === "reveal") { S.phase = "board"; render(); }
@@ -449,13 +451,15 @@
                 <p style="font-size:20px;margin:0">Vai su <strong style="overflow-wrap:anywhere">${esc(url.split("?")[0])}</strong> e inserisci il PIN</p>
                 <div class="bigpin">${esc(S.pin.slice(0, 3))} ${esc(S.pin.slice(3))}</div>
                 <p class="muted" style="margin-top:8px">${esc(S.quiz.title)} · ${S.quiz.questions.length} domande</p>
-                <button class="btn small ghost" id="copy">Copia link di invito</button>
+                <div class="row" style="margin-top:4px"><button class="btn small ghost" id="copy">Copia link di invito</button>
+                  <label class="row" style="gap:8px;font-weight:600;cursor:pointer"><input type="checkbox" id="auto" style="width:22px;height:22px" ${S.auto ? "checked" : ""}>Avanza da solo dopo ogni domanda</label></div>
               </div>
               <div class="qr" aria-label="Codice QR per entrare">${qrSvg(url)}</div>
             </div>
             <h2 style="margin-top:28px">Giocatori: <span id="pcount">0</span></h2>
             <div class="players" id="players"></div>
           </div></section>`;
+        $("#auto").onchange = (e) => { S.auto = e.target.checked; try { localStorage.setItem("bubiz.auto", S.auto ? "1" : "0"); } catch {} };
         $("#copy").onclick = async () => { try { await navigator.clipboard.writeText(url); toast("Link copiato"); } catch { toast(url); } };
         bindBar(); refresh();
       } else if (S.phase === "question") {
@@ -480,7 +484,7 @@
               <div class="col"><span>${c}${i === x.c ? " ✓" : ""}</span><div class="b a${i}" style="height:${(c / max) * 85 + 4}%;${i === x.c ? "" : "opacity:.35"}"></div></div>`).join("")}</div>
             <div class="answers" style="margin-top:auto">${x.a.map((a, i) => `<div class="ans a${i} ${i === x.c ? "" : "dim"}">${sym(i)}<span>${esc(a)}</span>${i === x.c ? '<span class="n">✓</span>' : ""}</div>`).join("")}</div>
           </div></section>`;
-        bindBar();
+        bindBar(); schedule();
       } else if (S.phase === "board") {
         const last = S.qi + 1 >= S.quiz.questions.length;
         const top = ranked().slice(0, 5);
@@ -490,7 +494,7 @@
             <ol class="board">${top.map((p, i) => `<li style="color:var(--ink);animation-delay:${i * 80}ms"><span class="pos">${i + 1}</span><span>${esc(p.name)}</span>
               <span class="sc">${p.score}${p.gain ? `<span class="gain">+${p.gain}</span>` : ""}</span></li>`).join("") || `<li style="color:var(--ink)">Nessun giocatore</li>`}</ol>
           </div></section>`;
-        bindBar();
+        bindBar(); schedule();
       } else if (S.phase === "end") {
         const r = ranked();
         const st = (p, n) => p ? `<div class="st p${n}"><span class="nm">${esc(p.name)}</span><span>${p.score}</span><div class="blk">${n}</div></div>` : `<div></div>`;
@@ -503,6 +507,20 @@
         bindBar();
         $("#again").onclick = () => pickQuiz();
       }
+    }
+
+    // avanzamento automatico: risultati 5 s, classifica 5 s, poi domanda successiva
+    const AUTO_MS = 5000;
+    function schedule() {
+      clearTimeout(S.adv);
+      if (!S.auto || (S.phase !== "reveal" && S.phase !== "board")) return;
+      const ph = S.phase, qi = S.qi, end = Date.now() + AUTO_MS;
+      const lbl = $("#next"), base = lbl ? lbl.textContent : "";
+      const tickLbl = () => { if (lbl) lbl.textContent = `${base} (${Math.max(0, Math.ceil((end - Date.now()) / 1000))})`; };
+      tickLbl();
+      const iv = setInterval(tickLbl, 250);
+      S.adv = setTimeout(() => { clearInterval(iv); if (alive && S.phase === ph && S.qi === qi) next(); }, AUTO_MS);
+      S.stopLbl = () => clearInterval(iv);
     }
 
     // tastiera: spazio/invio = avanti

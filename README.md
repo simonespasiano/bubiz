@@ -9,6 +9,7 @@ Online su https://simonespasiano.github.io/bubiz/ (GitHub Pages dal branch `main
 1. Sul computer collegato al proiettore/TV apri la pagina e scegli **Crea una partita**, poi un quiz.
 2. Compare un PIN di 6 cifre e un codice QR. I giocatori aprono la stessa pagina dal telefono (o inquadrano il QR), scelgono **Partecipa con un PIN** e scrivono il loro nome.
 3. Premi **Inizia** (o la barra spaziatrice). Ogni domanda ha un timer; la domanda si chiude da sola quando hanno risposto tutti.
+   Con "Avanza da solo" (attivo di default nella sala d'attesa) risultati e classifica restano 5 secondi ciascuno e poi parte la domanda successiva; altrimenti si avanza con i pulsanti o la barra spaziatrice.
 4. Dopo ogni domanda vedi quante persone hanno scelto ogni risposta e la classifica. Alla fine c'è il podio.
 
 Punteggio: fino a 1000 punti per risposta giusta (di più se rispondi prima), più 100 punti per ogni risposta giusta consecutiva (massimo +500).
